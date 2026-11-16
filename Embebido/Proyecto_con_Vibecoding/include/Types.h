@@ -15,7 +15,9 @@ enum class EventType : uint8_t {
   EV_FIN_ABSORCION,
   EV_TANQUE_VACIO,
   EV_RESET_SISTEMA,
-  EV_OVERRIDE_LUZ
+  EV_OVERRIDE_LUZ,
+  EV_PARADA_SEGURA,
+  EV_CONFIG_UMBRAL
 };
 
 // Mensaje autocontenido que viaja por la cola FreeRTOS con trazabilidad completa
