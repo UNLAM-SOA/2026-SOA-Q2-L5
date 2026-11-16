@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta M3 Dark Mode -->
+    <color name="md_theme_primary">#89D8A7</color>
+    <color name="md_theme_onPrimary">#003920</color>
+    <color name="md_theme_primaryContainer">#005231</color>
+    <color name="md_theme_onPrimaryContainer">#A4F4C2</color>
+
+    <color name="md_theme_secondary">#B4CCBC</color>
+    <color name="md_theme_onSecondary">#203529</color>
+    <color name="md_theme_secondaryContainer">#364B3F</color>
+    <color name="md_theme_onSecondaryContainer">#D0E8D7</color>
+
+    <color name="md_theme_tertiary">#A4CDDD</color>
+    <color name="md_theme_onTertiary">#053542</color>
+    <color name="md_theme_tertiaryContainer">#234C5A</color>
+    <color name="md_theme_onTertiaryContainer">#BFE9F9</color>
+
+    <color name="md_theme_error">#FFB4AB</color>
+    <color name="md_theme_onError">#690005</color>
+    <color name="md_theme_errorContainer">#93000A</color>
+    <color name="md_theme_onErrorContainer">#FFDAD6</color>
+
+    <color name="md_theme_background">#0F1511</color>
+    <color name="md_theme_onBackground">#DFE4DE</color>
+    <color name="md_theme_surface">#0F1511</color>
+    <color name="md_theme_onSurface">#DFE4DE</color>
+    <color name="md_theme_onSurfaceVariant">#C0C9C0</color>
+    <color name="md_theme_outline">#8A938B</color>
+    <color name="md_theme_outlineVariant">#404942</color>
+
+    <color name="md_theme_surfaceContainerLowest">#0A0F0C</color>
+    <color name="md_theme_surfaceContainerLow">#181D19</color>
+    <color name="md_theme_surfaceContainer">#1C211D</color>
+    <color name="md_theme_surfaceContainerHigh">#262B27</color>
+    <color name="md_theme_surfaceContainerHighest">#313632</color>
+
+    <color name="emerald_primary">#89D8A7</color>
+    <color name="temp_accent">#FF9E6E</color>
+    <color name="state_monitoreo_bg">#422B05</color>
+    <color name="state_monitoreo_fg">#FDE68A</color>
+    <color name="state_riego_bg">#0C2C4E</color>
+    <color name="state_riego_fg">#BCE0FF</color>
+    <color name="state_absorcion_bg">#07381E</color>
+    <color name="state_absorcion_fg">#9EF4BF</color>
+    <color name="state_alerta_bg">#601410</color>
+    <color name="state_alerta_fg">#FFDAD6</color>
+</resources>

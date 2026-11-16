@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_sync_edge"
+        android:icon="@drawable/ic_refresh_24"
+        android:title="Sincronizar Edge-Cloud"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_config_edge"
+        android:icon="@drawable/ic_cloud_24"
+        android:title="Configurar URL Edge-Cloud"
+        app:showAsAction="never" />
+
+</menu>

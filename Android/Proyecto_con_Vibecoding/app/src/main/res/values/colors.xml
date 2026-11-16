@@ -1,19 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="emerald_primary">#1B6B50</color>
-    <color name="emerald_dark">#0E4734</color>
-    <color name="slate_bg">#F1F5F9</color>
-    <color name="surface_card">#FFFFFF</color>
-    <color name="ink_primary">#0F172A</color>
-    <color name="ink_secondary">#475569</color>
+    <!-- Paleta M3 Seed Botanico (Esmeralda / Salvia / Terracota) -->
+    <color name="md_theme_primary">#146C43</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#A4F4C2</color>
+    <color name="md_theme_onPrimaryContainer">#002111</color>
 
-    <!-- Colores semanticos para estados FSM -->
+    <color name="md_theme_secondary">#4D6356</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#D0E8D7</color>
+    <color name="md_theme_onSecondaryContainer">#0A1F15</color>
+
+    <color name="md_theme_tertiary">#3C6472</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#BFE9F9</color>
+    <color name="md_theme_onTertiaryContainer">#001F28</color>
+
+    <color name="md_theme_error">#BA1A1A</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_errorContainer">#FFDAD6</color>
+    <color name="md_theme_onErrorContainer">#410002</color>
+
+    <color name="md_theme_background">#F6FBF5</color>
+    <color name="md_theme_onBackground">#181D19</color>
+    <color name="md_theme_surface">#F6FBF5</color>
+    <color name="md_theme_onSurface">#181D19</color>
+    <color name="md_theme_onSurfaceVariant">#404942</color>
+    <color name="md_theme_outline">#707972</color>
+    <color name="md_theme_outlineVariant">#C0C9C0</color>
+
+    <color name="md_theme_surfaceContainerLowest">#FFFFFF</color>
+    <color name="md_theme_surfaceContainerLow">#F0F5EF</color>
+    <color name="md_theme_surfaceContainer">#EAEFE9</color>
+    <color name="md_theme_surfaceContainerHigh">#E5EAE4</color>
+    <color name="md_theme_surfaceContainerHighest">#DFE4DE</color>
+
+    <!-- Colores semanticos para estados FSM y telemetria -->
+    <color name="emerald_primary">#146C43</color>
+    <color name="temp_accent">#D9531E</color>
     <color name="state_monitoreo_bg">#FEF3C7</color>
-    <color name="state_monitoreo_fg">#92400E</color>
-    <color name="state_riego_bg">#DBEAFE</color>
-    <color name="state_riego_fg">#1E40AF</color>
-    <color name="state_absorcion_bg">#DCFCE7</color>
-    <color name="state_absorcion_fg">#166534</color>
-    <color name="state_alerta_bg">#FEE2E2</color>
-    <color name="state_alerta_fg">#991B1B</color>
+    <color name="state_monitoreo_fg">#78350F</color>
+    <color name="state_riego_bg">#D7E8FF</color>
+    <color name="state_riego_fg">#00325A</color>
+    <color name="state_absorcion_bg">#C8F7D8</color>
+    <color name="state_absorcion_fg">#00391D</color>
+    <color name="state_alerta_bg">#FFDAD6</color>
+    <color name="state_alerta_fg">#8C1D18</color>
 </resources>
