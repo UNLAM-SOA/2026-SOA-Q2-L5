@@ -1,33 +1,30 @@
 package com.nexoriego.app;
 
-import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.media.MediaPlayer;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.StrictMode;
-import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-
-import android.os.Handler;
-import android.os.Looper;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String KEY_ESTADO_ANTERIOR = "estado_anterior";
 
     private MqttHandler mqttHandler;
 
@@ -36,11 +33,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView luz;
     private TextView estado;
     private ImageView ivPlanta;
-    private String estadoAnterior = "";
+    private String estadoAnterior = "Monitoreo";
     private MediaPlayer mediaPlayer;
 
-    public IntentFilter filterReceive;
-    public IntentFilter filterConnectionLost;
     private final ReceptorOperacion receiver = new ReceptorOperacion();
     private final ConnectionLost connectionLost = new ConnectionLost();
 
@@ -50,8 +45,9 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-        StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();
-        StrictMode.setThreadPolicy(policy);
+        if (savedInstanceState != null) {
+            estadoAnterior = savedInstanceState.getString(KEY_ESTADO_ANTERIOR, "Monitoreo");
+        }
 
         temperatura = findViewById(R.id.tvTemperatura);
         humedad = findViewById(R.id.tvHumedad);
@@ -59,7 +55,8 @@ public class MainActivity extends AppCompatActivity {
         estado = findViewById(R.id.tvEstado);
         ivPlanta = findViewById(R.id.ivPlanta);
 
-        ivPlanta.setImageResource(R.drawable.monitoreo);
+        estado.setText(estadoAnterior);
+        ivPlanta.setImageResource(obtenerImagenEstado(estadoAnterior));
 
         findViewById(R.id.cvLuz).setOnClickListener(v -> {
             Intent intent = new Intent(MainActivity.this, SensorActivity.class);
@@ -67,12 +64,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         Button btnForzarRiego = findViewById(R.id.btnForzarRiego);
-        btnForzarRiego.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                enviarComandoRiego("regar"); // Reemplaza "ON" por el payload exacto que usas en MyMQTT
-            }
-        });
+        btnForzarRiego.setOnClickListener(v -> enviarComandoRiego("regar"));
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -85,54 +77,65 @@ public class MainActivity extends AppCompatActivity {
         configurarBroadcastReceiver();
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_ESTADO_ANTERIOR, estadoAnterior);
+    }
+
     private void enviarComandoRiego(String payload) {
-        if (mqttHandler != null) {
+        if (mqttHandler != null && mqttHandler.isConnected()) {
             mqttHandler.publish(ConfigMQTT.TOPIC_COMANDOS, payload);
             Toast.makeText(this, "Comando de riego enviado", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(this, "Error: MqttHandler no inicializado", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Sin conexión MQTT. Reintentando...", Toast.LENGTH_SHORT).show();
+            connect();
         }
     }
 
     private void connect() {
-        mqttHandler.connect(ConfigMQTT.MQTT_SERVER, ConfigMQTT.CLIENT_ID);
-        mqttHandler.subscribe(ConfigMQTT.TOPIC_SENSORES);
+        if (mqttHandler != null) {
+            mqttHandler.connect(ConfigMQTT.MQTT_SERVER, ConfigMQTT.CLIENT_ID);
+            mqttHandler.subscribe(ConfigMQTT.TOPIC_SENSORES);
+        }
     }
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+
     private void configurarBroadcastReceiver() {
-        filterReceive = new IntentFilter(MqttHandler.ACTION_DATA_RECEIVE);
-        filterConnectionLost = new IntentFilter(MqttHandler.ACTION_CONNECTION_LOST);
+        IntentFilter filterReceive = new IntentFilter(MqttHandler.ACTION_DATA_RECEIVE);
+        IntentFilter filterConnectionLost = new IntentFilter(MqttHandler.ACTION_CONNECTION_LOST);
 
-        filterReceive.addCategory(Intent.CATEGORY_DEFAULT);
-        filterConnectionLost.addCategory(Intent.CATEGORY_DEFAULT);
+        ContextCompat.registerReceiver(this, receiver, filterReceive, ContextCompat.RECEIVER_NOT_EXPORTED);
+        ContextCompat.registerReceiver(this, connectionLost, filterConnectionLost, ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filterReceive, Context.RECEIVER_NOT_EXPORTED);
-            registerReceiver(connectionLost, filterConnectionLost, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(receiver, filterReceive);
-            registerReceiver(connectionLost, filterConnectionLost);
+    private void liberarMediaPlayer() {
+        if (mediaPlayer != null) {
+            try {
+                mediaPlayer.release();
+            } catch (IllegalStateException ignored) {
+            }
+            mediaPlayer = null;
         }
     }
 
     @Override
     protected void onDestroy() {
-        if (mqttHandler != null) {
+        liberarMediaPlayer();
+        if (isFinishing() && mqttHandler != null) {
             mqttHandler.disconnect();
         }
         super.onDestroy();
         try {
             unregisterReceiver(receiver);
             unregisterReceiver(connectionLost);
-        } catch (Exception ignored) {
+        } catch (IllegalArgumentException ignored) {
         }
     }
 
     public class ConnectionLost extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-            Toast.makeText(getApplicationContext(), "Conexión Perdida", Toast.LENGTH_SHORT).show();
-            connect();
+            Toast.makeText(getApplicationContext(), "Conexión perdida. Reconectando...", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -140,66 +143,86 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onReceive(Context context, Intent intent) {
             String msgJson = intent.getStringExtra("msgJson");
-            if (msgJson != null) {
-                try {
-                    JSONObject json = new JSONObject(msgJson);
-                    if (json.has("temperatura")) {
-                        temperatura.setText(json.getString("temperatura") + " °C");
+            if (msgJson == null) {
+                return;
+            }
+            try {
+                JSONObject json = new JSONObject(msgJson);
+                if (json.has("temperatura")) {
+                    String tempStr = json.getString("temperatura").trim();
+                    if (tempStr.isEmpty() || tempStr.equalsIgnoreCase("nan") || tempStr.equals("--")) {
+                        temperatura.setText("-- °C");
+                    } else {
+                        temperatura.setText(tempStr + " °C");
                     }
-                    if (json.has("humedad")) {
-                        int humedadValue = (int) ((Double.parseDouble(json.getString("humedad")) / 4096.0) * 100);
-                        humedad.setText(humedadValue + " %");
-                    }
-                    if (json.has("luz")) {
-                        luz.setText(json.getString("luz") + " lum");
-                    }
-                    if (json.has("estado")) {
-                        String estadoStr = json.getString("estado");
-
-                        if (!estadoStr.equals(estadoAnterior)) {
-                            estadoAnterior = estadoStr;
-                            estado.setText(estadoStr);
-                            actualizarImagenPlanta(estadoStr);
-                        }
-                    }
-                } catch (JSONException e) {
-                    e.printStackTrace();
                 }
+                if (json.has("humedad")) {
+                    try {
+                        double raw = Double.parseDouble(json.getString("humedad"));
+                        if (!Double.isNaN(raw)) {
+                            int humedadValue = (int) Math.round((raw / 4095.0) * 100.0);
+                            humedadValue = Math.max(0, Math.min(100, humedadValue));
+                            humedad.setText(humedadValue + " %");
+                        }
+                    } catch (NumberFormatException ignored) {
+                        humedad.setText("-- %");
+                    }
+                }
+                if (json.has("luz")) {
+                    luz.setText(json.getString("luz") + " lx");
+                }
+                if (json.has("estado")) {
+                    String estadoStr = json.getString("estado");
+                    if (!estadoStr.equals(estadoAnterior)) {
+                        estadoAnterior = estadoStr;
+                        estado.setText(estadoStr);
+                        actualizarImagenPlanta(estadoStr);
+                    }
+                }
+            } catch (JSONException e) {
+                e.printStackTrace();
             }
         }
     }
 
-    private void actualizarImagenPlanta(String estadoStr) {
-        if (ivPlanta == null || estadoStr == null) return;
-
-        int idNuevaImagen = R.drawable.monitoreo; // Por defecto
-
+    private int obtenerImagenEstado(String estadoStr) {
+        if (estadoStr == null) {
+            return R.drawable.monitoreo;
+        }
         switch (estadoStr) {
             case "Riego":
-                idNuevaImagen = R.drawable.regar;
-                break;
+                return R.drawable.regar;
             case "Falta de agua":
-                idNuevaImagen = R.drawable.falta_agua;
-                break;
+                return R.drawable.falta_agua;
             case "Absorcion":
-                idNuevaImagen = R.drawable.absorcion;
-                break;
+                return R.drawable.absorcion;
+            default:
+                return R.drawable.monitoreo;
+        }
+    }
+
+    private void actualizarImagenPlanta(String estadoStr) {
+        if (ivPlanta == null || estadoStr == null) {
+            return;
         }
 
-        if (mediaPlayer != null) {
-            mediaPlayer.release();
-        }
+        final int imagenFinal = obtenerImagenEstado(estadoStr);
+
+        liberarMediaPlayer();
         mediaPlayer = MediaPlayer.create(this, R.raw.sonido_cambio_estado);
-        mediaPlayer.start();
-        mediaPlayer.setOnCompletionListener(mp -> mp.release());
+        if (mediaPlayer != null) {
+            mediaPlayer.setOnCompletionListener(mp -> {
+                mp.release();
+                if (mediaPlayer == mp) {
+                    mediaPlayer = null;
+                }
+            });
+            mediaPlayer.start();
+        }
 
-        final int imagenFinal = idNuevaImagen;
-        ivPlanta.animate().alpha(0f).setDuration(300).withEndAction(new Runnable() {
-            @Override
-            public void run() {
-                ivPlanta.setImageResource(imagenFinal);
-                ivPlanta.animate().alpha(1f).setDuration(300);
-            }
+        ivPlanta.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+            ivPlanta.setImageResource(imagenFinal);
+            ivPlanta.animate().alpha(1f).setDuration(300);
         });
     }
 }

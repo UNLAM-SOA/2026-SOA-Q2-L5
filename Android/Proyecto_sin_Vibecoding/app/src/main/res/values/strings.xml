@@ -3,4 +3,5 @@
     <string name="sensor_de_luz_del_dispositivo">Sensor de Luz</string>
     <string name="luz_lx">Luz: -- lx</string>
     <string name="volver">Volver</string>
+    <string name="sensor_luz_no_disponible">Sensor de luz no disponible</string>
 </resources>

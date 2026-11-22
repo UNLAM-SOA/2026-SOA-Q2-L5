@@ -36,6 +36,7 @@
             android:layout_gravity="center_vertical"
             android:layout_marginEnd="16dp"
             android:layout_weight="1"
+            android:adjustViewBounds="true"
             tools:srcCompat="@drawable/monitoreo" />
 
         <!-- Mitad Derecha (50%): Stats uno abajo del otro -->
@@ -155,7 +156,7 @@
                         android:layout_gravity="center_vertical"
                         android:layout_marginStart="8dp"
                         android:fontFamily="sans-serif-medium"
-                        android:text="0 lum"
+                        android:text="0 lx"
                         android:textColor="#2E7D32"
                         android:textSize="18sp" />
                 </LinearLayout>
@@ -180,7 +181,7 @@
                         android:id="@+id/ivEstado"
                         android:layout_width="28dp"
                         android:layout_height="28dp"
-                        app:srcCompat="@drawable/baseline_thermostat_24"
+                        app:srcCompat="@drawable/baseline_info_24"
                         app:tint="#4CAF50" />
 
                     <TextView

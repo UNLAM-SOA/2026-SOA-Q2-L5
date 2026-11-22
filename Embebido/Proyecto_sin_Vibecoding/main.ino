@@ -39,8 +39,7 @@ enum Evento {
 };
 
 DHT dht(PIN_DHT, DHTTYPE);
-Estado estadoActual = Monitoreo;
-Evento eventoActual = CONTINUE;
+volatile Estado estadoActual = Monitoreo;
 
 // Credenciales WiFi (Wokwi) y MQTT (EMQX)
 const char *ssid = "TomasWifi";
@@ -55,11 +54,12 @@ const char *topic_sensores = "soa/grupo05/nexoriego/sensores";
 const char *topic_comandos = "soa/grupo05/nexoriego/comandos";
 
 // -1 = usar LDR fisico | >= 0 = usar sensor de Android
-int luz_android = -1;
+volatile int luz_android = -1;
 
 // Creo los handles para luego apuntar a las tareas
 TaskHandle_t handleTiempoRiego = NULL;
 TaskHandle_t handleTiempoAbsorcion = NULL;
+TaskHandle_t handleLEDBuzzer = NULL;
 QueueHandle_t colaEventos;
 SemaphoreHandle_t mutexContador = NULL;
 
@@ -69,15 +69,15 @@ bool verificarRegadas();
 bool verificarSensoresSueloTemp();
 void encenderBomba();
 void detenerBomba();
-void setColor();
+void setColor(int r, int g, int b);
 void prenderBuzzer();
 void apagarBuzzer();
+void notificarEstadoVisual(Estado nuevoEstado);
 void setup_wifi();
-void callback(char *toic, byte *, unsigned int);
+void callback(char *topic, byte *payload, unsigned int length);
 void reconnect();
 
 int contador_regada = 0;
-bool forzar_riego = false;
 
 void setup_wifi() {
   delay(10);
@@ -110,7 +110,8 @@ void callback(char *topic, byte *payload, unsigned int length) {
 
   // Si recibo la orden desde MyMQTT, disparamos el riego en la FSM
   if (mensaje == "regar") {
-    forzar_riego = true;
+    Evento ev = Necesita_riego;
+    xQueueSend(colaEventos, &ev, 0);
     Serial.println("Comando remoto: forzando riego.......");
   }
   if (mensaje.startsWith("luz:")) {
@@ -150,7 +151,7 @@ void tareaTiempoRiego(void *parameter) {
   }
 }
 
-void tareaTiempoAborcion(void *parameter) {
+void tareaTiempoAbsorcion(void *parameter) {
   Evento eventoActual = Timeout2;
   while (1) {
     // aca se frena la tarea hasta recibir el give
@@ -158,7 +159,6 @@ void tareaTiempoAborcion(void *parameter) {
 
     // realiza la accion cuando se cumple el tiempo determinado
     vTaskDelay(pdMS_TO_TICKS(TIEMPO_TIMER_ABSORCION));
-    eventoActual = Timeout2;
     xQueueSend(colaEventos, &eventoActual, 10);
   }
 }
@@ -200,8 +200,7 @@ void tareaGetEvent(void *parameter) {
 
 bool verificarRegadas() {
   xSemaphoreTake(mutexContador, portMAX_DELAY);
-  if (contador_regada == MAX_REGADAS) {
-    eventoActual = Poca_agua;
+  if (contador_regada >= MAX_REGADAS) {
     xSemaphoreGive(mutexContador);
     return true;
   }
@@ -222,16 +221,11 @@ bool verificarSensoresSueloTemp() {
   Serial.print("C | Luz: ");
   Serial.println(luz);
 
-  if (forzar_riego == true) {
-    forzar_riego = false;
-    Serial.println("[REGAR] Comando manual desde Android");
-    return true;
-  }
-
   if (humedadSuelo < HUMEDAD_MIN) {
     return true;
   }
-  if (humedadSuelo < HUMEDAD_MED && temp > TEMPERATURA_ALTA && luz > LUZ_ALTA) {
+  if (humedadSuelo < HUMEDAD_MED && !isnan(temp) && temp > TEMPERATURA_ALTA &&
+      luz > LUZ_ALTA) {
     return true;
   }
   return false;
@@ -255,47 +249,67 @@ void setColor(int r, int g, int b) {
   analogWrite(PIN_BLUE, b);
 }
 
+void notificarEstadoVisual(Estado nuevoEstado) {
+  if (handleLEDBuzzer != NULL) {
+    xTaskNotify(handleLEDBuzzer, (uint32_t)nuevoEstado,
+                eSetValueWithOverwrite);
+  }
+}
+
 void tareaLEDBuzzer(void *parameter) {
+  uint32_t valorRecibido = Monitoreo;
+  xTaskNotifyWait(0, 0, &valorRecibido, portMAX_DELAY);
+
   for (;;) {
-    switch (estadoActual) {
+    switch ((Estado)valorRecibido) {
     case Monitoreo:
       apagarBuzzer();
       for (int i = 0; i <= 255; i += 5) {
-        if (estadoActual != Monitoreo)
-          break;
         setColor(0, i, 0); // verde
-        vTaskDelay(pdMS_TO_TICKS(15));
+        if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(15)) ==
+            pdTRUE) {
+          break;
+        }
+      }
+      if ((Estado)valorRecibido != Monitoreo) {
+        break;
       }
       for (int i = 255; i >= 0; i -= 5) {
-        if (estadoActual != Monitoreo)
-          break;
         setColor(0, i, 0); // verde
-        vTaskDelay(pdMS_TO_TICKS(15));
+        if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(15)) ==
+            pdTRUE) {
+          break;
+        }
       }
       break;
 
     case Falta_agua:
       setColor(255, 0, 0); // rojo
       prenderBuzzer();
-      vTaskDelay(pdMS_TO_TICKS(200));
+      if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(200)) == pdTRUE) {
+        apagarBuzzer();
+        break;
+      }
 
       setColor(0, 0, 0); // apagado
       apagarBuzzer();
-      vTaskDelay(pdMS_TO_TICKS(200));
+      xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(200));
       break;
 
     case Riego:
       apagarBuzzer();
       setColor(0, 0, 255); // azul
-      vTaskDelay(pdMS_TO_TICKS(100));
+      xTaskNotifyWait(0, 0, &valorRecibido, portMAX_DELAY);
       break;
 
     case Absorcion:
       apagarBuzzer();
-      setColor(255, 255, 0); // amarillo oscuro
-      vTaskDelay(pdMS_TO_TICKS(500));
-      setColor(50, 50, 0); // amarillo claro
-      vTaskDelay(pdMS_TO_TICKS(500));
+      setColor(255, 255, 0); // amarillo brillante
+      if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(500)) == pdTRUE) {
+        break;
+      }
+      setColor(50, 50, 0); // amarillo tenue
+      xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(500));
       break;
     }
   }
@@ -309,11 +323,13 @@ void FSM(Evento eventoActual) {
       Serial.println(
           ">>> TRANSICION: Se quedo sin agua. Presionar el boton de RESET");
       estadoActual = Falta_agua;
+      notificarEstadoVisual(estadoActual);
       break;
 
     case Necesita_riego:
       encenderBomba();
       estadoActual = Riego;
+      notificarEstadoVisual(estadoActual);
       Serial.println(">>> TRANSICIÓN: Entrando a RIEGO. Bomba ENCENDIDA.");
       // mando la señal al handle de la tarea para que avance
 
@@ -334,6 +350,7 @@ void FSM(Evento eventoActual) {
       contador_regada = 0;
       xSemaphoreGive(mutexContador);
       estadoActual = Monitoreo;
+      notificarEstadoVisual(estadoActual);
       break;
 
     case CONTINUE:
@@ -349,6 +366,7 @@ void FSM(Evento eventoActual) {
       contador_regada++;
       xSemaphoreGive(mutexContador);
       estadoActual = Absorcion;
+      notificarEstadoVisual(estadoActual);
       Serial.println(">>> TRANSICIÓN: Entrando a ABSORCIÓN. Bomba APAGADA.");
       // mando la señal al handle de la tarea para que avance
       if (handleTiempoAbsorcion != NULL) {
@@ -365,6 +383,7 @@ void FSM(Evento eventoActual) {
     switch (eventoActual) {
     case (Timeout2):
       estadoActual = Monitoreo;
+      notificarEstadoVisual(estadoActual);
       break;
 
     case (CONTINUE):
@@ -406,20 +425,23 @@ void setup() {
   analogWrite(PIN_BLUE, 0);
   apagarBuzzer();
 
-  setup_wifi();
-  client.setServer(mqtt_server, 1883);
-  client.setCallback(callback);
-
   colaEventos = xQueueCreate(SIZE_QUEUE, sizeof(Evento));
   mutexContador = xSemaphoreCreateMutex();
 
   xTaskCreate(tareaTiempoRiego, "Tarea_Tiempo_Riego", 2048, NULL, PRIORIDAD,
               &handleTiempoRiego);
-  xTaskCreate(tareaTiempoAborcion, "Tarea_Tiempo_Absorcion", 2048, NULL,
+  xTaskCreate(tareaTiempoAbsorcion, "Tarea_Tiempo_Absorcion", 2048, NULL,
               PRIORIDAD, &handleTiempoAbsorcion);
   xTaskCreate(tareaGetEvent, "GetEvent", 2048, NULL, 1, NULL);
   xTaskCreate(tareaFSM, "FSM", 2048, NULL, 1, NULL);
-  xTaskCreate(tareaLEDBuzzer, "Tarea_Visual_Sonora", 2048, NULL, 1, NULL);
+  xTaskCreate(tareaLEDBuzzer, "Tarea_Visual_Sonora", 2048, NULL, 1,
+              &handleLEDBuzzer);
+
+  notificarEstadoVisual(estadoActual);
+
+  setup_wifi();
+  client.setServer(mqtt_server, 1883);
+  client.setCallback(callback);
 }
 
 void loop() {
@@ -435,8 +457,10 @@ void loop() {
     lastMsg = now;
 
     // preparo el mensaje
-    String payload = "{\"temperatura\":\"" + String(dht.readTemperature()) +
-                     "\"," + "\"humedad\":\"" +
+    float temp = dht.readTemperature();
+    String payload = "{\"temperatura\":\"" +
+                     (isnan(temp) ? String("--") : String(temp)) + "\"," +
+                     "\"humedad\":\"" +
                      String(4095 - analogRead(PIN_HUMEDAD)) + "\"," + "\"luz\":\"" +
                      String(analogRead(PIN_LUZ)) + "\"," + "\"estado\":\"" +
                      estadoToString(estadoActual) + "\"}";
