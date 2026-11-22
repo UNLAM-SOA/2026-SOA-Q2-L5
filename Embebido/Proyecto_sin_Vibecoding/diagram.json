@@ -27,7 +27,7 @@
       "left": -316,
       "attrs": {}
     },
-    { "type": "wokwi-rgb-led", "id": "rgb1", "top": 311.2, "left": 346.7, "attrs": {} },
+    { "type": "wokwi-rgb-led", "id": "rgb1", "top": 311.2, "left": 346.7, "attrs": { "common": "cathode" } },
     {
       "type": "wokwi-buzzer",
       "id": "bz1",
@@ -116,7 +116,7 @@
     [ "btn1:1.r", "esp:D26", "green", [ "h67.4", "v86.5" ] ],
     [ "btn1:1.r", "esp:GND.2", "black", [ "h29", "v134.4", "h86.4" ] ],
     [ "btn1:2.r", "bb1:bp.16", "red", [ "h19.4", "v-47.8", "h231.2" ] ],
-    [ "rgb1:COM", "bb1:bp.32", "green", [ "v0" ] ],
+    [ "rgb1:COM", "bb1:bn.32", "green", [ "v0" ] ],
     [ "r1:1", "bb1:33b.g", "", [ "$bb" ] ],
     [ "r1:2", "bb1:39b.g", "", [ "$bb" ] ],
     [ "r2:1", "bb1:43b.g", "", [ "$bb" ] ],

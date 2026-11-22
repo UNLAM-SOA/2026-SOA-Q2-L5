@@ -17,5 +17,6 @@
         }
     },
     "forwardPorts": [1880, 1883],
+    "runArgs": ["--privileged", "-v", "/dev:/dev"],
     "postCreateCommand": "pio run -d Embebido/Proyecto_sin_Vibecoding || true"
 }
