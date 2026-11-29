@@ -59,7 +59,6 @@ int luz_android = -1;
 int contador_regadas = 0;
 
 // Handles para luego apuntar a las tareas
-TaskHandle_t handleLEDBuzzer = NULL;
 QueueHandle_t colaEventos;
 SemaphoreHandle_t mutexContador = NULL;
 // Handles para los temporizadores
@@ -69,7 +68,6 @@ TimerHandle_t timerAbsorcion = NULL;
 // Prototipos de funciones
 void FSM(Evento eventoActual);
 String estadoToString(Estado estado);
-void notificarEstadoVisual(Estado nuevoEstado);
 
 void iniciarRiego();
 void finalizarRiego();
@@ -83,6 +81,10 @@ void detenerBomba();
 void setColor(int r, int g, int b);
 void prenderBuzzer();
 void apagarBuzzer();
+void prenderVerde();
+void prenderRojo();
+void prenderAzul();
+void prenderAmarillo(); 
 
 void callback(char *topic, byte *payload, unsigned int length);
 void reconnect();
@@ -189,65 +191,6 @@ void tareaGetEvent(void *parameter) {
     vTaskDelay(pdMS_TO_TICKS(500));
   }
 }
-//revisar
-void tareaLEDBuzzer(void *parameter) {
-  uint32_t valorRecibido = Monitoreo;
-  xTaskNotifyWait(0, 0, &valorRecibido, portMAX_DELAY);
-
-  for (;;) {
-    switch ((Estado)valorRecibido) {
-    case Monitoreo:
-      apagarBuzzer();
-      for (int i = 0; i <= 255; i += 5) {
-        setColor(0, i, 0); // verde
-        if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(15)) ==
-            pdTRUE) {
-          break;
-        }
-      }
-      if ((Estado)valorRecibido != Monitoreo) {
-        break;
-      }
-      for (int i = 255; i >= 0; i -= 5) {
-        setColor(0, i, 0); // verde
-        if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(15)) ==
-            pdTRUE) {
-          break;
-        }
-      }
-      break;
-
-    case Falta_agua:
-      setColor(255, 0, 0); // rojo
-      prenderBuzzer();
-      if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(200)) == pdTRUE) {
-        apagarBuzzer();
-        break;
-      }
-
-      setColor(0, 0, 0); // apagado
-      apagarBuzzer();
-      xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(200));
-      break;
-
-    case Riego:
-      apagarBuzzer();
-      setColor(0, 0, 255); // azul
-      xTaskNotifyWait(0, 0, &valorRecibido, portMAX_DELAY);
-      break;
-
-    case Absorcion:
-      apagarBuzzer();
-      setColor(255, 255, 0); // amarillo brillante
-      if (xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(500)) == pdTRUE) {
-        break;
-      }
-      setColor(50, 50, 0); // amarillo tenue
-      xTaskNotifyWait(0, 0, &valorRecibido, pdMS_TO_TICKS(500));
-      break;
-    }
-  }
-}
 
 // ============================================================================
 // Helpers contador de regadas y sensores
@@ -270,6 +213,26 @@ void resetearRegadas() {
   xSemaphoreTake(mutexContador, portMAX_DELAY);
   contador_regadas = 0;
   xSemaphoreGive(mutexContador);
+}
+
+void prenderVerde() {
+  apagarBuzzer();
+  setColor(0, 120, 0); // verde al ~47% 
+}
+
+void prenderRojo() {
+  prenderBuzzer();
+  setColor(255, 0, 0); // rojo al 100%
+}
+
+void prenderAzul() {
+  apagarBuzzer();
+  setColor(0, 0, 200); // azul al ~78% 
+}
+
+void prenderAmarillo() {
+  apagarBuzzer();
+  setColor(180, 140, 0); // amarillo 
 }
 
 bool verificarSensoresSueloTemp() {
@@ -308,16 +271,8 @@ void setColor(int r, int g, int b) {
   analogWrite(PIN_BLUE, b);
 }
 
-void notificarEstadoVisual(Estado nuevoEstado) {
-  if (handleLEDBuzzer != NULL) {
-    xTaskNotify(
-      handleLEDBuzzer, (uint32_t)nuevoEstado, eSetValueWithOverwrite
-    );
-  }
-}
-
 // ============================================================================
-// Sección FSM y Helpers
+// sección FSM 
 // ============================================================================
 
 void FSM(Evento eventoActual) {
@@ -328,12 +283,12 @@ void FSM(Evento eventoActual) {
         case Poca_agua:
           Serial.println(">>> TRANSICION: Se quedo sin agua. Presionar el boton de RESET");
           estadoActual = Falta_agua;
-          notificarEstadoVisual(estadoActual);
+          prenderRojo(); 
           break;
         case Necesita_riego:
           iniciarRiego();
           estadoActual = Riego;
-          notificarEstadoVisual(estadoActual);
+          prenderAzul();
           break;
         default:
           break;
@@ -345,7 +300,7 @@ void FSM(Evento eventoActual) {
         case Reset_presionado:
           resetearRegadas();
           estadoActual = Monitoreo;
-          notificarEstadoVisual(estadoActual);
+          prenderVerde(); 
           break;
         default:
           break;
@@ -357,7 +312,7 @@ void FSM(Evento eventoActual) {
         case Fin_riego:
           finalizarRiego();
           estadoActual = Absorcion;
-          notificarEstadoVisual(estadoActual);
+          prenderAmarillo();
           break;
         default:
           break;
@@ -368,7 +323,7 @@ void FSM(Evento eventoActual) {
       switch (eventoActual) {
         case Fin_absorcion:
           estadoActual = Monitoreo;
-          notificarEstadoVisual(estadoActual);
+          prenderVerde(); 
           break;
         default:
           break;
@@ -442,12 +397,13 @@ void setup() {
   xTaskCreate(tareaWifi, "WiFi", 4096, NULL, PRIORIDAD, NULL);
   xTaskCreate(tareaGetEvent, "GetEvent", 2048, NULL, PRIORIDAD, NULL);
   xTaskCreate(tareaFSM, "FSM", 4096, NULL, PRIORIDAD, NULL);
-  xTaskCreate(tareaLEDBuzzer, "LEDBuzzer", 4096, NULL, PRIORIDAD, &handleLEDBuzzer);
 
-  notificarEstadoVisual(Monitoreo);
+	//iniciamos monitoreo 
+	prenderVerde();
 
   client.setServer(mqtt_server, 1883);
   client.setCallback(callback);
+	
 }
 
 void loop() {
