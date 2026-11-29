@@ -22,8 +22,8 @@
 #define HUMEDAD_MED (4095 * 0.5) // 50
 #define TEMPERATURA_ALTA 30
 #define LUZ_ALTA 715
-#define TIEMPO_TIMER_RIEGO 2000
-#define TIEMPO_TIMER_ABSORCION 3000
+#define TIEMPO_TIMER_RIEGO 10000
+#define TIEMPO_TIMER_ABSORCION 15000
 #define MAX_REGADAS 3
 #define PRIORIDAD 1
 #define SIZE_QUEUE 10
@@ -61,6 +61,7 @@ int contador_regadas = 0;
 // Handles para luego apuntar a las tareas
 QueueHandle_t colaEventos;
 SemaphoreHandle_t mutexContador = NULL;
+SemaphoreHandle_t mutexDHT = NULL;
 // Handles para los temporizadores
 TimerHandle_t timerRiego = NULL;
 TimerHandle_t timerAbsorcion = NULL;
@@ -75,6 +76,7 @@ bool verificarRegadas();
 void sumarRegada();
 void resetearRegadas();
 bool verificarSensoresSueloTemp();
+float leerTemperatura();
 
 void encenderBomba();
 void detenerBomba();
@@ -235,9 +237,16 @@ void prenderAmarillo() {
   setColor(180, 140, 0); // amarillo 
 }
 
+float leerTemperatura() {
+  xSemaphoreTake(mutexDHT, portMAX_DELAY);
+  float temp = dht.readTemperature();
+  xSemaphoreGive(mutexDHT);
+  return temp;
+}
+
 bool verificarSensoresSueloTemp() {
   int humedadSuelo = 4095 - analogRead(PIN_HUMEDAD);
-  float temp = dht.readTemperature();
+  float temp = leerTemperatura();
   int luz = (luz_android != -1) ? luz_android : analogRead(PIN_LUZ);
 
   // Imprimir por monitor serie para debug
@@ -386,6 +395,7 @@ void setup() {
 
   colaEventos = xQueueCreate(SIZE_QUEUE, sizeof(Evento));
   mutexContador = xSemaphoreCreateMutex();
+  mutexDHT = xSemaphoreCreateMutex();
 
   timerRiego = xTimerCreate(
     "TimerRiego", pdMS_TO_TICKS(TIEMPO_TIMER_RIEGO), pdFALSE, NULL, callbackTimerRiego
@@ -419,7 +429,7 @@ void loop() {
     lastMsg = now;
 
     // preparo el mensaje
-    float temp = dht.readTemperature();
+    float temp = leerTemperatura();
     String payload = "{\"temperatura\":\"" +
                      (isnan(temp) ? String("--") : String(temp)) + "\"," +
                      "\"humedad\":\"" +
